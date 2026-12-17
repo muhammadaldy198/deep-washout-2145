@@ -7,9 +7,9 @@
 import { BPS, runBars, type BarsState, type OrderInput } from './vendor/makefun-bars.ts';
 
 const P = {
-  drop: 0.02, lookback: 24, hold: 72, take: 0.08, stop: -0.12,
+  drop: 0.005, lookback: 24, hold: 72, take: 0.08, stop: -0.12,
   slots: 7, brake: 0.09, standDownBars: 10, slip: 10000,
-  clipBps: 400,
+  clipBps: 900,
 };
 
 const closes = new Map<string, number[]>();
