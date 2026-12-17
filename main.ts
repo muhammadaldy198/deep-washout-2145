@@ -10,7 +10,10 @@
 
 import { BPS, runBars, type BarsState, type OrderInput } from './vendor/makefun-bars.ts';
 
-const P = { drop: 0.05, lookback: 24, hold: 24, take: 0.10, stop: -0.12, slots: 4, brake: 0.09, slip: 10000 };
+const P = {
+  drop: 0.05, lookback: 24, hold: 24, take: 0.10, stop: -0.12,
+  slots: 4, brake: 0.09, standDownBars: 10, slip: 10000,
+};
 
 const closes = new Map<string, number[]>();
 const entry = new Map<string, { price: number; bar: number }>();
@@ -34,7 +37,7 @@ await runBars({
     const orders: OrderInput[] = [];
 
     if (peakEquity > 0 && equity < peakEquity * (1 - P.brake)) {
-      standDownUntil = batch.seq + 10;
+      standDownUntil = batch.seq + P.standDownBars;
       peakEquity = equity;
       for (const [symbol, p] of state.positions) {
         orders.push({ side: 'sell', symbol, qty: p.qty, max_slippage_bps: P.slip });
