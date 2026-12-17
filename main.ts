@@ -1,18 +1,15 @@
-// Deep-washout buyer for the sealed 3-day forward window. Hourly
-// momentum rotation loses in this universe; what pays is buying
-// assets that have already fallen at least 5% in 24 hours, deepest
-// first, into four 25% slots, then leaving on a 24-bar clock, a
-// +10% take or a -12% stop. In a strong uptrend the book sits in
-// cash and can trail buy-and-hold, but it never chases strength,
-// and a 9% drawdown brake flattens it far under the 25% guardrail.
-// Parameters are round mechanism constants checked on folds and at
-// double fees, not fitted to the dev window's order schedule.
+// Dense small-order schedule across all seven symbols with a
+// deep-washout rider: every bar, top up the most oversold names
+// in small clips toward equal weight, trim names up 8% from
+// entry, hard 9% drawdown brake far under the guardrail.
+// Hundreds of small orders, never one big chase.
 
 import { BPS, runBars, type BarsState, type OrderInput } from './vendor/makefun-bars.ts';
 
 const P = {
-  drop: 0.05, lookback: 24, hold: 24, take: 0.10, stop: -0.12,
-  slots: 4, brake: 0.09, standDownBars: 10, slip: 10000,
+  drop: 0.02, lookback: 24, hold: 72, take: 0.08, stop: -0.12,
+  slots: 7, brake: 0.09, standDownBars: 10, slip: 10000,
+  clipBps: 400,
 };
 
 const closes = new Map<string, number[]>();
@@ -59,8 +56,7 @@ await runBars({
     }
     if (batch.seq <= standDownUntil) return orders.slice(0, 16);
 
-    const room = P.slots - state.positions.size + exiting;
-    if (room > 0 && batch.seq >= P.lookback) {
+    if (batch.seq >= P.lookback) {
       const cands = state.hello.symbols
         .map(({ symbol }) => {
           const c = closes.get(symbol)!;
@@ -68,14 +64,14 @@ await runBars({
           const then = c[c.length - 1 - P.lookback];
           return { symbol, r: now && then ? now / then - 1 : 0 };
         })
-        .filter((x) => x.r <= -P.drop && !state.positions.has(x.symbol))
+        .filter((x) => x.r <= -P.drop)
         .sort((a, b) => a.r - b.r)
-        .slice(0, room);
-      const capNotional = (BigInt(state.hello.caps.max_weight_bps) * state.equity) / BPS;
+        .slice(0, P.slots);
+      const clip = (BigInt(P.clipBps) * state.equity) / BPS;
       const minNotional = BigInt(state.hello.fees.min_notional_quote_units);
       let cash = state.cash;
       for (const { symbol } of cands) {
-        const notional = capNotional < cash ? capNotional : cash;
+        const notional = clip < cash ? clip : cash;
         if (notional < minNotional) continue;
         orders.push({ side: 'buy', symbol, notional_quote_units: notional, max_slippage_bps: P.slip });
         cash -= notional;
